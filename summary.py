@@ -35,7 +35,7 @@ INPUT = {
     "WEIGHT": "Вес",
     "COMMENT": "Комментарий",
     "PAYMENT": "Оплата",
-    "AMOUNT": "Сумма",
+    "AMOUNT": "Сумма"
 }
 
 
@@ -51,7 +51,7 @@ DIVISION_COLUMNS = [
     "SK",
     "ST",
     "BP",
-    "SD",
+    "SD"
 ]
 
 
@@ -81,6 +81,11 @@ OUTPUT_COLUMNS = [
     "ST",
     "SD",
     "BP",
+    "FC Музыка",
+    "FCW Музыка",
+    "FT Ката",
+    "FTW Ката",
+    "FI Ката"
 ]
 
 
@@ -182,8 +187,8 @@ def in_range(value, limits):
     return True
 
 
-def extract_fjr_form(value):
-    """Извлекает название формы FJR из ячейки заявочной таблицы"""
+def extract_div_form(value):
+    """Извлекает название ката из ячейки заявочной таблицы"""
     text = clean(value)
 
     if text.lower() in {"true", "false"}:
@@ -192,12 +197,25 @@ def extract_fjr_form(value):
     return text
 
 
-def extract_fjr_name(division):
+def extract_div_name(division):
     """Извлекает название формы FJR из имени дивизиона в правилах divisions.json"""
     if "(" not in division:
         return ""
 
     return division.split("(")[1].replace(")", "").strip()
+
+
+def extract_music(value):
+    """Возвращает признак наличия музыки для FC/FCW"""
+    text = clean(value).lower()
+
+    if text == "а - музыка":
+        return True
+
+    if text == "б - без музыки":
+        return False
+
+    return ""
 
 
 # Создание сущности участника
@@ -224,11 +242,18 @@ def build_participant(row):
         "gender": clean(row[INPUT["SEX"]]),
 
         "payment": clean(row[INPUT["PAYMENT"]]),
-        "amount": int(row[INPUT["AMOUNT"]]),
+        "amount": clean(row[INPUT["AMOUNT"]]),
         "bracelet": "",
         "sc_real": "",
 
         "divisions": {column: "" for column in DIVISION_COLUMNS}, 
+
+        "fc_music": extract_music(row["FC"]),
+        "fcw_music": extract_music(row["FCW"]),
+
+        "ft_form": clean(row["FT"]),
+        "ftw_form": clean(row["FTW"]),
+        "fi_form": clean(row["FI"]),
 
         "sd_partner": clean(row["SD"])
     }
@@ -254,7 +279,7 @@ def matches_rule(rule, participant, fjr_form=None):
         return False
 
     if fjr_form is not None:
-        if extract_fjr_name(rule["division"]) != fjr_form:
+        if extract_div_name(rule["division"]) != fjr_form:
             return False
 
     return True
@@ -267,7 +292,7 @@ def find_division(discipline, participant, value, rules):
     # Для FJR нужно достать имя формы из заявочной таблицы
     fjr_form = None
     if discipline == "FJR":
-        fjr_form = extract_fjr_form(value)
+        fjr_form = extract_div_form(value)
 
     # SD назначается только по факту заполненного поля
     if discipline == "SD":
@@ -338,6 +363,16 @@ def participant_to_row(participant):
 
     for discipline in DIVISION_COLUMNS:
         row[discipline] = participant["divisions"][discipline]
+
+    row["FC Музыка"] = participant["fc_music"]
+    row["FCW Музыка"] = participant["fcw_music"]
+
+    row["FC Музыка"] = participant["fc_music"]
+    row["FCW Музыка"] = participant["fcw_music"]
+
+    row["FT Ката"] = participant["ft_form"]
+    row["FTW Ката"] = participant["ftw_form"]
+    row["FI Ката"] = participant["fi_form"]
 
     return row
 
